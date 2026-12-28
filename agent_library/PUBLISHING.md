@@ -4,7 +4,7 @@
 
 ## Перед первым выпуском
 
-1. Смержить ветку с `agent_library/pyproject.toml` и `.github/workflows/publish-pypi.yml` в `main`. Workflow разрешает публикацию только из `main` и запускается вручную.
+1. Убедиться, что `agent_library/pyproject.toml` и `.github/workflows/publish-pypi.yml` находятся в `main`. Workflow разрешает публикацию только из `main` и запускается вручную.
 2. В своём аккаунте на [PyPI](https://pypi.org/manage/account/publishing/) создать **pending Trusted Publisher** для проекта `vadim-autonomous-agents`:
    - Owner: `kurenkovaanastasia70-dev`
    - Repository: `vadim_game`
@@ -16,4 +16,4 @@
 
 Перед запуском проверьте, что имя пакета ещё свободно. PyPI не позволяет перезаписать уже опубликованную версию: для исправления потребуется повысить номер версии и собрать новый выпуск.
 
-На занятии до публикации можно установить **обычный собранный пакет** из этой папки: `python -m pip install .\agent_library` из корня репозитория. Это уже проверяет использование пакета через `site-packages`; PyPI меняет источник скачивания, а не способ импорта.
+Для локальной установки из корня репозитория: `python -m pip install .\agent_library`.

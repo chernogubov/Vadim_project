@@ -1,8 +1,4 @@
-"""
-Модуль для работы с приведениями в игре.
-FSM система движения основана на определении комнат по стенам.
-Включает A* алгоритм для поиска кратчайшего пути.
-"""
+"""Поведение призраков, поиск пути и игровые улики."""
 import pygame
 import random
 import math
@@ -220,7 +216,6 @@ def filter_journal_suspects(abilities_config, marked):
 
 
 class Node:
-    """Узел для A* алгоритма"""
     def __init__(self, x, y, g_cost=0, h_cost=0, parent=None):
         self.x = x
         self.y = y
@@ -236,7 +231,6 @@ class Node:
         return self.x == other.x and self.y == other.y
 
 class AStar:
-    """A* алгоритм для поиска пути"""
     def __init__(self, grid_size=16):
         self.grid_size = grid_size
     
@@ -245,7 +239,6 @@ class AStar:
         return abs(node.x - goal.x) + abs(node.y - goal.y)
     
     def get_neighbors(self, node, walls, level_hitboxes, screen_width, screen_height):
-        """Получает соседние узлы"""
         neighbors = []
         directions = [(0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1)]
         
@@ -253,24 +246,19 @@ class AStar:
             new_x = node.x + dx * self.grid_size
             new_y = node.y + dy * self.grid_size
             
-            # Проверяем границы экрана
             if (new_x < 0 or new_x >= screen_width or 
                 new_y < 0 or new_y >= screen_height):
                 continue
             
-            # Проверяем коллизии со стенами И хитбоксами
-            # Используем размер приведения для проверки коллизий
             test_rect = pygame.Rect(new_x - GHOST_SIZE // 2, new_y - GHOST_SIZE // 2,
                                   GHOST_SIZE, GHOST_SIZE)
             collision = False
             
-            # Проверяем стены
             for wall_rect, _ in walls:
                 if test_rect.colliderect(wall_rect):
                     collision = True
                     break
             
-            # Проверяем хитбоксы
             if not collision:
                 for hitbox_rect in level_hitboxes:
                     if test_rect.colliderect(hitbox_rect):
@@ -278,7 +266,6 @@ class AStar:
                         break
             
             if not collision:
-                # Диагональное движение стоит больше
                 cost = 14 if abs(dx) + abs(dy) == 2 else 10
                 neighbors.append(Node(new_x, new_y, cost, 0))
         
@@ -289,7 +276,6 @@ class AStar:
         if level_hitboxes is None:
             level_hitboxes = []
             
-        # Привязываем к сетке
         start_x = (start_pos[0] // self.grid_size) * self.grid_size
         start_y = (start_pos[1] // self.grid_size) * self.grid_size
         goal_x = (goal_pos[0] // self.grid_size) * self.grid_size
@@ -311,12 +297,11 @@ class AStar:
             current = heapq.heappop(open_list)
             
             if current == goal_node:
-                # Восстанавливаем путь
                 path = []
                 while current:
                     path.append((current.x, current.y))
                     current = current.parent
-                return path[::-1]  # Возвращаем в правильном порядке
+                return path[::-1]
             
             closed_set.add((current.x, current.y))
             
@@ -329,7 +314,6 @@ class AStar:
                 neighbor.f_cost = neighbor.g_cost + neighbor.h_cost
                 neighbor.parent = current
                 
-                # Проверяем, есть ли уже лучший путь к этому узлу
                 better_path_exists = False
                 for open_node in open_list:
                     if (open_node.x == neighbor.x and open_node.y == neighbor.y and 
@@ -340,20 +324,18 @@ class AStar:
                 if not better_path_exists:
                     heapq.heappush(open_list, neighbor)
         
-        return []  # Путь не найден
+        return []
 
 class GhostState(Enum):
-    """Состояния приведения"""
-    IDLE = "idle"           # Бездействие
-    PATROL = "patrol"       # Патрулирование
-    WANDER = "wander"       # Блуждание между комнатами
-    SEARCH = "search"       # Поиск игрока
-    CHASE = "chase"         # Преследование игрока
-    RETURN = "return"       # Возврат домой
-    INVISIBLE = "invisible" # Невидимость (исчезновение)
+    IDLE = "idle"
+    PATROL = "patrol"
+    WANDER = "wander"
+    SEARCH = "search"
+    CHASE = "chase"
+    RETURN = "return"
+    INVISIBLE = "invisible"
 
 class Room:
-    """Простое представление области/комнаты"""
     def __init__(self, x, y, width, height, room_id):
         self.x = x
         self.y = y
@@ -363,11 +345,9 @@ class Room:
         self.rect = pygame.Rect(x, y, width, height)
     
     def contains_point(self, x, y):
-        """Проверяет, находится ли точка в области"""
         return self.rect.collidepoint(x, y)
     
     def get_random_point(self, margin=None):
-        """Возвращает случайную точку внутри области"""
         m = int(30 * MAP_SCALE) if margin is None else margin
         return (
             random.randint(self.x + m, self.x + self.width - m),
@@ -375,7 +355,6 @@ class Room:
         )
     
     def get_center(self):
-        """Возвращает центр области"""
         return (self.x + self.width // 2, self.y + self.height // 2)
 
 class Ghost:
@@ -387,8 +366,6 @@ class Ghost:
         self.rooms = rooms
         self.home_room_id = home_room_id
         self.ghost_kind = ghost_kind
-        # Пример: значения из INI записываем на экземпляр (урок «чтение конфига»).
-        # Поведение призрака от них пока не зависит — следующий этап.
         abilities = abilities or {}
         self.can_fly = abilities.get("can_fly", False)
         self.can_walk = abilities.get("can_walk", True)
@@ -403,45 +380,38 @@ class Ghost:
         self.activity_gain = _to_float(abilities.get("activity_gain"), 1.0)
         self.aggression = 10  # 0..100, обновляется в update()
         
-        # FSM состояние - НАЧИНАЕМ НЕВИДИМЫМ
         self.state = GhostState.INVISIBLE
         self.state_timer = 0
         
-        # Параметры движения (из ghost_abilities.ini / профиля)
         self.base_speed = _to_float(abilities.get("speed"), 3.0) * GHOST_SPEED_SCALE
         self.base_patrol_speed = _to_float(abilities.get("patrol_speed"), 2.0) * GHOST_SPEED_SCALE
         self.base_chase_speed = _to_float(abilities.get("chase_speed"), 2.0) * GHOST_SPEED_SCALE
         self.base_search_speed = _to_float(abilities.get("search_speed"), 2.0) * GHOST_SPEED_SCALE
         self.set_difficulty_speed_multiplier(1.0)
-        # A* алгоритм
-        self.astar = AStar(grid_size=32)  # Увеличено с 16 до 32 для ускорения
+        self.astar = AStar(grid_size=32)
         self.current_path = []
         self.path_index = 0
         self.last_footprint_pos = self.rect.center
         
-        # Целевая точка
         self.target_x = None
         self.target_y = None
         
-        # Улучшенное патрулирование
         self.patrol_points = []
         self.current_patrol_index = 0
-        self.patrol_rooms = []  # Комнаты для патрулирования
+        self.patrol_rooms = []
         self.patrol_change_timer = 0
         self._generate_smart_patrol_points()
         
-        # Таймеры (сокращенные для быстрого тестирования)
         self.idle_duration = random.randint(30, 90)  # 0.5-1.5 секунды
         self.patrol_duration = random.randint(180, 360)  # 3-6 секунд
         self.room_change_duration = random.randint(300, 600)  # 5-10 секунд
         
         # Таймеры для исчезновения/появления (в кадрах, 60 FPS)
-        self.invisibility_timer = 0  # Таймер до следующего исчезновения
-        self.invisibility_duration = 0  # Длительность текущего исчезновения
+        self.invisibility_timer = 0
+        self.invisibility_duration = 0
         
-        # НАЧАЛЬНОЕ ПОЯВЛЕНИЕ: 30-90 секунд после старта уровня
         self.initial_appear_time = random.randint(30 * 60, 90 * 60)  # 30-90 секунд
-        self.is_first_appearance = True  # Флаг первого появления
+        self.is_first_appearance = True
         
         # После первого появления: 30-60 секунд до исчезновения
         self.time_until_invisible = random.randint(2 * 60, 5 * 60)
@@ -453,14 +423,11 @@ class Ghost:
         self.appear_freeze_duration = 60  # 1 секунда при 60 FPS
         self.is_frozen_after_appear = False
         
-        # Прозрачность для эффекта призрачности
         self.alpha = random.randint(150, 200)
-        self.base_alpha = self.alpha  # Сохраняем базовую прозрачность
-        # Начинаем полностью невидимым
+        self.base_alpha = self.alpha
         if self.sprite:
             self.sprite.set_alpha(0)
         
-        # Анимация спавна
         self.spawn_animation = None
         self.spawn_animation_frame = 0
         self.spawn_animation_timer = 0
@@ -499,31 +466,25 @@ class Ghost:
         with Image.open(gif_path) as gif:
             try:
                 while True:
-                    # Конвертируем кадр в RGBA и масштабируем до размера призрака
                     frame = gif.convert("RGBA").resize((GHOST_SIZE, GHOST_SIZE), Image.Resampling.LANCZOS)
 
-                    # Конвертируем PIL Image в Pygame Surface
                     pygame_surface = pygame.image.fromstring(frame.tobytes(), frame.size, frame.mode)
                     self.spawn_animation.append(pygame_surface)
 
-                    # Переходим к следующему кадру
                     gif.seek(gif.tell() + 1)
             except EOFError:
-                pass  # Достигли конца GIF
+                pass
     
     def _generate_smart_patrol_points(self):
-        """Генерирует умные точки патрулирования в разных комнатах"""
+        """Выбирает точки патруля в домашней и соседних комнатах."""
         if not self.rooms:
             return
         
-        # Определяем комнаты для патрулирования
         self.patrol_rooms = []
         
-        # Всегда включаем домашнюю комнату
         if self.home_room_id < len(self.rooms):
             self.patrol_rooms.append(self.home_room_id)
         
-        # Добавляем другие комнаты для разнообразия
         available_rooms = list(range(len(self.rooms)))
         if self.home_room_id in available_rooms:
             available_rooms.remove(self.home_room_id)
@@ -531,7 +492,6 @@ class Ghost:
         random.shuffle(available_rooms)
         self.patrol_rooms.extend(available_rooms)
         
-        # Генерируем точки для каждой комнаты
         self.patrol_points = []
         for room_id in self.patrol_rooms:
             if room_id < len(self.rooms):
@@ -541,16 +501,15 @@ class Ghost:
                 for _ in range(num_points):
                     point = room.get_random_point()
                     self.patrol_points.append(point)
-        
-    
-    
+
+
     def get_current_room_id(self):
         """Определяет, в какой области находится приведение"""
         ghost_center = self.rect.center
         for i, room in enumerate(self.rooms):
             if room.contains_point(ghost_center[0], ghost_center[1]):
                 return i
-        return -1  # Не в области
+        return -1
     
     def get_player_room_id(self, player_rect):
         """Определяет, в какой области находится игрок"""
@@ -558,7 +517,7 @@ class Ghost:
         for i, room in enumerate(self.rooms):
             if room.contains_point(player_center[0], player_center[1]):
                 return i
-        return -1  # Не в области
+        return -1
     
     def is_same_room_as_player(self, player_rect):
         """Проверяет, находятся ли приведение и игрок в одной области"""
@@ -567,7 +526,6 @@ class Ghost:
         return ghost_room != -1 and ghost_room == player_room
     
     def get_distance_to_player(self, player_rect):
-        """Возвращает расстояние до игрока"""
         ghost_center = self.rect.center
         player_center = player_rect.center
         return math.sqrt((ghost_center[0] - player_center[0]) ** 2 + 
@@ -578,8 +536,8 @@ class Ghost:
         damage_rect = pygame.Rect(0, 0, size, size)
         damage_rect.center = self.rect.center
         return damage_rect
-    
-    
+
+
     def set_target_with_pathfinding(
         self,
         target_x,
@@ -628,7 +586,6 @@ class Ghost:
         if speed is None:
             speed = self.speed
         
-        # Двигаемся к текущей точке пути
         current_target = self.current_path[self.path_index]
         dx = current_target[0] - self.rect.centerx
         dy = current_target[1] - self.rect.centery
@@ -702,7 +659,6 @@ class Ghost:
         if speed is None:
             speed = self.speed
         
-        # Вычисляем направление
         dx = self.target_x - self.rect.centerx
         dy = self.target_y - self.rect.centery
         distance = math.sqrt(dx * dx + dy * dy)
@@ -749,11 +705,9 @@ class Ghost:
             return
         
         if self.state == GhostState.IDLE:
-            # Стоим на месте
             pass
         
         elif self.state == GhostState.PATROL:
-            # Умное патрулирование с A*
             self.patrol_change_timer += 1
             
             if self.patrol_points:
@@ -769,14 +723,13 @@ class Ghost:
                     )
                 
                 if self.move_along_path(self.patrol_speed, walls, level_hitboxes, pz):
-                    # Достигли точки, переходим к следующей
                     self.current_patrol_index = (self.current_patrol_index + 1) % len(self.patrol_points)
                     
                     # Периодически меняем маршрут патрулирования
                     if self.patrol_change_timer >= self.room_change_duration:
                         self.patrol_change_timer = 0
                         self._generate_smart_patrol_points()
-                        self.current_patrol_index = 0  # Сбрасываем индекс
+                        self.current_patrol_index = 0
                     
                     if self.current_patrol_index < len(self.patrol_points):
                         next_point = self.patrol_points[self.current_patrol_index]
@@ -792,9 +745,7 @@ class Ghost:
                 self._generate_smart_patrol_points()
         
         elif self.state == GhostState.WANDER:
-            # Блуждание между комнатами с A*
             if (self.target_x is None or self.target_y is None):
-                # Выбираем случайную комнату для исследования
                 available_rooms = list(range(len(self.rooms)))
                 if len(available_rooms) > 1:
                     # Убираем текущую комнату из выбора иногда
@@ -815,13 +766,11 @@ class Ghost:
                 )
             
             if self.move_along_path(self.speed * 0.8, walls, level_hitboxes, pz):
-                # Достигли цели, выбираем новую
                 self.target_x = None
                 self.target_y = None
                 self.current_path = []
         
         elif self.state == GhostState.SEARCH:
-            # Движемся к игроку с A*
             player_pos = (player_rect.centerx, player_rect.centery)
             if (self.target_x != player_pos[0] or self.target_y != player_pos[1]):
                 self.set_target_with_pathfinding(
@@ -835,7 +784,6 @@ class Ghost:
             self.move_along_path(self.search_speed, walls, level_hitboxes, pz)
         
         elif self.state == GhostState.CHASE:
-            # Быстро преследуем игрока с A*
             player_pos = (player_rect.centerx, player_rect.centery)
             # Обновляем путь чаще для более точного преследования
             if (self.target_x is None or self.target_y is None or 
@@ -852,7 +800,6 @@ class Ghost:
             self.move_along_path(self.chase_speed, walls, level_hitboxes, pz)
         
         elif self.state == GhostState.RETURN:
-            # Возвращаемся в домашнюю область с A*
             if self.home_room_id < len(self.rooms):
                 home_room = self.rooms[self.home_room_id]
                 home_center = home_room.get_center()
@@ -867,8 +814,7 @@ class Ghost:
                     )
                 self.move_along_path(self.speed * 1.2, walls, level_hitboxes, pz)
 
-    
-    
+
     def update(
         self,
         player_rect,
@@ -891,7 +837,6 @@ class Ghost:
             world_height=world_height,
         )
         
-        # Проверяем коллизии со стенами и хитбоксами
         self._check_wall_collisions(walls)
         self._check_hitbox_collisions(level_hitboxes)
         self._update_aggression(player_rect)
@@ -988,7 +933,7 @@ class GhostManager:
     def __init__(self):
         self.ghosts = []
         self.ghost_sprite = None
-        self.max_ghosts = 1  # Всегда только одно приведение
+        self.max_ghosts = 1
         self.rooms = []
         self.debug_mode = False
         self.abilities_config = GhostAbilitiesConfig()
@@ -1017,7 +962,6 @@ class GhostManager:
         self.rooms = []
         
         if level_data and "rooms" in level_data and level_data["rooms"]:
-            # Читаем комнаты из JSON
             for room_data in level_data["rooms"]:
                 room = Room(
                     room_data["x"],
@@ -1040,8 +984,8 @@ class GhostManager:
                 )
             )
             print("Комнаты не найдены в уровне, создана одна большая комната по умолчанию")
-        
-    
+
+
     def spawn_ghosts_from_level(
         self,
         ghost_spawns,
@@ -1059,18 +1003,15 @@ class GhostManager:
         if not self.ghost_sprite:
             self.load_ghost_sprite()
         
-        # Создаем комнаты из данных уровня (если есть) или по умолчанию
         self.create_rooms_from_level_data(level_data)
         
         if not ghost_spawns or not self.ghost_sprite:
             print("Нет доступных спавнов или спрайта приведения")
             return
         
-        # Всегда спавним только одно приведение
         selected_spawn = random.choice(ghost_spawns)
         spawn_x, spawn_y = selected_spawn
         
-        # Определяем домашнюю область для приведения
         home_room_id = 0
         for i, room in enumerate(self.rooms):
             if room.contains_point(spawn_x, spawn_y):
@@ -1342,14 +1283,14 @@ class GhostManager:
         # ЭМП: взаимодействие/бросок/проявление в зависимости от состояния.
         event_level = None
         if ghost.state in (GhostState.IDLE, GhostState.PATROL) and random.random() < 0.008:
-            event_level = 2  # взаимодействие
+            event_level = 2
         elif ghost.state in (GhostState.WANDER, GhostState.SEARCH) and random.random() < 0.010:
             event_level = 2  # взаимодействие; уровень 3 создаёт реальный бросок предмета
         elif ghost.state == GhostState.CHASE and random.random() < 0.012:
-            event_level = 4  # проявление
+            event_level = 4
 
         if event_level is not None:
-            # В Phasmophobia только излучения 2 и 3 могут стать уликой ЭМП-5.
+            # Только излучения 2 и 3 могут повыситься до уровня ЭМП-5.
             event_level = resolve_emf_level(event_level, ghost.amp)
             self.emf_hotspot = {
                 "x": int(ghost.rect.centerx),
@@ -1435,30 +1376,24 @@ class GhostManager:
     
     def draw(self, screen, camera_x=0, camera_y=0):
         """Отрисовывает всех приведений и (в debug-режиме) комнаты."""
-        # Сначала — приведения
         for ghost in self.ghosts:
             ghost.draw(screen, camera_x=camera_x, camera_y=camera_y)
 
-        # Режим отладки комнат
         if self.debug_mode and self.rooms:
-            # Полупрозрачный слой для отрисовки комнат
             debug_surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
             font = pygame.font.Font(None, 24)
 
             for room in self.rooms:
-                # Полупрозрачная заливка комнаты
-                color_fill = (0, 255, 0, 40)   # мягкий зелёный
+                color_fill = (0, 255, 0, 40)
                 color_border = (0, 200, 0, 180)
                 room_screen_rect = room.rect.move(-camera_x, -camera_y)
                 pygame.draw.rect(debug_surface, color_fill, room_screen_rect)
                 pygame.draw.rect(debug_surface, color_border, room_screen_rect, 2)
 
-                # Подпись номера комнаты в центре
                 label = font.render(str(room.room_id), True, (255, 255, 255))
                 label_rect = label.get_rect(center=room_screen_rect.center)
                 debug_surface.blit(label, label_rect)
 
-            # Выводим слой поверх экрана
             screen.blit(debug_surface, (0, 0))
     
     def check_player_collision(self, player_rect):
@@ -1476,7 +1411,6 @@ class GhostManager:
         return False
     
     def toggle_debug(self):
-        """Переключает режим отладки для приведений"""
         self.debug_mode = not self.debug_mode
         state = "ВКЛ" if self.debug_mode else "ВЫКЛ"
         print(f"[Ghost Debug] Режим отладки: {state}")
